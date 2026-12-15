@@ -199,6 +199,34 @@ test("Reject access by another user", async () => {
     assert.equal(res.status, 404);
 });
 
+// Dashboard analytics tests
+
+test("Retrieve dashboard statistics", async () => {
+    const res = await request(app)
+        .get("/api/dashboard/stats")
+        .set("Authorization", `Bearer ${token}`);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.totalEndpoints, 1);
+    assert.equal(res.body.data.totalRequests, 2);
+    assert.equal(res.body.data.requestsToday, 2);
+    assert.equal(res.body.data.activity.length, 7);
+
+    assert.deepEqual(
+        res.body.data.methodDistribution,
+        [{ method: "POST", count: 2 }]
+    );
+});
+
+test("Reject unauthorized dashboard access", async () => {
+    const res = await request(app)
+        .get("/api/dashboard/stats");
+
+    assert.equal(res.status, 401);
+});
+
+// Deletion tests must run after dashboard tests
+
 test("Delete webhook endpoint and its history", async () => {
     const res = await request(app)
         .delete(`/api/endpoints/${endpointId}`)

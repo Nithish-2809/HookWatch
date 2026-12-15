@@ -5,6 +5,7 @@ import connectDB from "./config/db.js";
 import authRoutes from "./routes/auth.routes.js";
 import webhookEndpointRoutes from "./routes/webhookEndpoint.routes.js";
 import webhookRequestRoutes from "./routes/webhookRequest.routes.js";
+import dashboardRoutes from "./routes/dashboard.routes.js";
 
 const app = express();
 
@@ -21,7 +22,7 @@ app.use(express.json({ limit: "1mb" }));
 app.use("/api/auth", authRoutes);
 app.use("/api/endpoints", webhookEndpointRoutes);
 
-
+app.use("/api/dashboard", dashboardRoutes);
 
 
 
