@@ -7,6 +7,7 @@ import webhookEndpointRoutes from "./routes/webhookEndpoint.routes.js";
 import webhookRequestRoutes from "./routes/webhookRequest.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import { createServer } from "node:http";
+import jwt from "jsonwebtoken";
 import { Server } from "socket.io";
 
 const app = express();
@@ -20,6 +21,42 @@ const io = new Server(server, {
 });
 
 app.set("io", io);
+
+io.use((socket, next) => {
+    try {
+        const token = socket.handshake.auth.token;
+
+        if (!token) {
+            return next(new Error("Authentication required"));
+        }
+
+        const decoded = jwt.verify(
+            token,
+            process.env.JWT_SECRET
+        );
+
+        if (!decoded.userId) {
+            return next(new Error("Invalid token"));
+        }
+
+        socket.userId = decoded.userId;
+
+        next();
+
+    } catch (error) {
+        next(new Error("Invalid or expired token"));
+    }
+});
+
+io.on("connection", (socket) => {
+    socket.join(`user:${socket.userId}`);
+
+    console.log(`Socket connected: ${socket.id}`);
+
+    socket.on("disconnect", () => {
+        console.log(`Socket disconnected: ${socket.id}`);
+    });
+});
 
 const PORT = process.env.PORT || 5000;
 

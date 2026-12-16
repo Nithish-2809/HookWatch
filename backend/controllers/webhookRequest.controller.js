@@ -47,6 +47,15 @@ export const captureRequest = async (req, res) => {
       query: req.query,
     });
 
+    const io = req.app.get("io");
+
+io.to(`user:${endpoint.owner}`).emit("webhook:received", {
+    endpointId: endpoint._id,
+    requestId: request._id,
+    method: request.method,
+    createdAt: request.createdAt
+});
+
     return res.status(200).json({
       success: true,
       message: "Webhook request captured",
