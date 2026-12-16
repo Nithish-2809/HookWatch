@@ -6,12 +6,37 @@ import {
     CircleUserRound
 } from "lucide-react";
 
+import { useEffect } from "react";
+import useSocketStore from "../store/socketStore";
 import useAuthStore from "../store/authStore";
 import ThemeToggle from "./ThemeToggle";
 import "../styles/layout.css";
 
 function DashboardLayout() {
-    const { user, logout } = useAuthStore();
+
+    const { user, logout, token } = useAuthStore();
+
+    const connectSocket = useSocketStore(
+        (state) => state.connectSocket
+    );
+
+    const disconnectSocket = useSocketStore(
+        (state) => state.disconnectSocket
+    );
+
+    const connected = useSocketStore(
+        (state) => state.connected
+    );
+
+    useEffect(() => {
+
+        connectSocket(token);
+
+        return () => {
+            disconnectSocket();
+        };
+
+    }, [token, connectSocket, disconnectSocket]);
 
     return (
         <div className="dashboard-layout">
@@ -29,12 +54,18 @@ function DashboardLayout() {
 
                 <nav className="sidebar-nav">
 
-                    <NavLink to="/dashboard" className="sidebar-link">
+                    <NavLink
+                        to="/dashboard"
+                        className="sidebar-link"
+                    >
                         <LayoutDashboard size={19} />
                         <span>Dashboard</span>
                     </NavLink>
 
-                    <NavLink to="/endpoints" className="sidebar-link">
+                    <NavLink
+                        to="/endpoints"
+                        className="sidebar-link"
+                    >
                         <Webhook size={19} />
                         <span>Endpoints</span>
                     </NavLink>
@@ -67,8 +98,27 @@ function DashboardLayout() {
             <div className="dashboard-main">
 
                 <header className="dashboard-header">
+
                     <span>My Workspace</span>
-                    <ThemeToggle />
+
+                    <div className="header-actions">
+
+                        <div className="socket-status">
+
+                            <span
+                                className={`socket-dot ${
+                                    connected ? "online" : ""
+                                }`}
+                            />
+
+                            {connected ? "Live" : "Offline"}
+
+                        </div>
+
+                        <ThemeToggle />
+
+                    </div>
+
                 </header>
 
                 <main className="dashboard-content">

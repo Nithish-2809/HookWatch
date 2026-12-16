@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
+
 import {
     ArrowLeft,
     Copy,
@@ -9,10 +10,14 @@ import {
 } from "lucide-react";
 
 import api from "../api/axios";
+import useSocketStore from "../store/socketStore";
 import "../styles/inspector.css";
 
 function EndpointDetails() {
+
     const { id } = useParams();
+
+    const socket = useSocketStore((state) => state.socket);
 
     const [endpoint, setEndpoint] = useState(null);
     const [requests, setRequests] = useState([]);
@@ -26,58 +31,167 @@ function EndpointDetails() {
     const [activeTab, setActiveTab] = useState("Body");
     const [copied, setCopied] = useState(false);
 
-    const fetchData = async () => {
+    const latestHistoryFetch = useRef(0);
+    const latestEndpointFetch = useRef(0);
+    const latestDetailFetch = useRef(0);
+
+    const fetchData = useCallback(async () => {
+
+        const endpointFetchId = ++latestEndpointFetch.current;
+        const historyFetchId = ++latestHistoryFetch.current;
+
         setLoading(true);
         setError("");
 
         try {
+
             const [endpointResponse, requestsResponse] =
                 await Promise.all([
                     api.get(`/endpoints/${id}`),
                     api.get(`/endpoints/${id}/requests`)
                 ]);
 
-            setEndpoint(endpointResponse.data.data);
-            setRequests(requestsResponse.data.data);
+            if (endpointFetchId === latestEndpointFetch.current) {
+                setEndpoint(endpointResponse.data.data);
+            }
+
+            if (historyFetchId === latestHistoryFetch.current) {
+                setRequests(requestsResponse.data.data);
+            }
 
         } catch (error) {
-            setError(
-                error.response?.data?.message ||
-                "Unable to load endpoint."
-            );
+
+            if (endpointFetchId === latestEndpointFetch.current) {
+                setError(
+                    error.response?.data?.message ||
+                    "Unable to load endpoint."
+                );
+            }
+
         } finally {
-            setLoading(false);
+
+            if (endpointFetchId === latestEndpointFetch.current) {
+                setLoading(false);
+            }
+
         }
-    };
+
+    }, [id]);
 
     useEffect(() => {
+
         setEndpoint(null);
         setRequests([]);
         setSelectedRequest(null);
+        setDetailLoading(false);
+        setMethodFilter("ALL");
+        setActiveTab("Body");
+
         fetchData();
+
+        return () => {
+            latestEndpointFetch.current++;
+            latestHistoryFetch.current++;
+            latestDetailFetch.current++;
+        };
+
+    }, [fetchData]);
+
+    // Refresh only request history without resetting the inspector
+    const refreshRequests = useCallback(async () => {
+
+        const fetchId = ++latestHistoryFetch.current;
+
+        try {
+
+            const response = await api.get(
+                `/endpoints/${id}/requests`
+            );
+
+            if (fetchId === latestHistoryFetch.current) {
+                setRequests(response.data.data);
+            }
+
+        } catch (error) {
+
+            if (fetchId === latestHistoryFetch.current) {
+                console.error(
+                    "Unable to refresh requests:",
+                    error.message
+                );
+            }
+
+        }
+
     }, [id]);
 
+    // Listen for incoming webhook events
+    useEffect(() => {
+
+        if (!socket) return;
+
+        const handleWebhook = (data) => {
+
+            if (String(data.endpointId) === id) {
+                refreshRequests();
+            }
+
+        };
+
+        const handleReconnect = () => {
+            refreshRequests();
+        };
+
+        socket.on("webhook:received", handleWebhook);
+        socket.on("connect", handleReconnect);
+
+        if (socket.connected) {
+            refreshRequests();
+        }
+
+        return () => {
+            socket.off("webhook:received", handleWebhook);
+            socket.off("connect", handleReconnect);
+        };
+
+    }, [socket, id, refreshRequests]);
+
     const selectRequest = async (requestId) => {
+
+        const fetchId = ++latestDetailFetch.current;
+
         setDetailLoading(true);
         setSelectedRequest(null);
         setError("");
         setActiveTab("Body");
 
         try {
+
             const response = await api.get(
                 `/endpoints/${id}/requests/${requestId}`
             );
 
-            setSelectedRequest(response.data.data);
+            if (fetchId === latestDetailFetch.current) {
+                setSelectedRequest(response.data.data);
+            }
 
         } catch (error) {
-            setError(
-                error.response?.data?.message ||
-                "Unable to load request details."
-            );
+
+            if (fetchId === latestDetailFetch.current) {
+                setError(
+                    error.response?.data?.message ||
+                    "Unable to load request details."
+                );
+            }
+
         } finally {
-            setDetailLoading(false);
+
+            if (fetchId === latestDetailFetch.current) {
+                setDetailLoading(false);
+            }
+
         }
+
     };
 
     const webhookUrl = endpoint
@@ -85,22 +199,34 @@ function EndpointDetails() {
         : "";
 
     const copyUrl = async () => {
+
+        if (!webhookUrl) return;
+
         try {
+
             await navigator.clipboard.writeText(webhookUrl);
 
             setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
+
+            setTimeout(() => {
+                setCopied(false);
+            }, 2000);
+
         } catch {
             setError("Unable to copy webhook URL.");
         }
+
     };
 
     const filteredRequests = requests.filter((request) => {
+
         return methodFilter === "ALL" ||
             request.method === methodFilter;
+
     });
 
     const formatContent = (content) => {
+
         if (content === null || content === undefined) {
             return "No content";
         }
@@ -110,9 +236,11 @@ function EndpointDetails() {
         }
 
         return JSON.stringify(content, null, 2);
+
     };
 
     const getTabContent = () => {
+
         if (!selectedRequest) return "";
 
         if (activeTab === "Headers") {
@@ -124,6 +252,7 @@ function EndpointDetails() {
         }
 
         return formatContent(selectedRequest.body);
+
     };
 
     return (
@@ -141,14 +270,18 @@ function EndpointDetails() {
             )}
 
             {loading && !endpoint ? (
+
                 <div className="text-center py-5">
                     <div className="spinner-border" role="status" />
                 </div>
+
             ) : endpoint ? (
+
                 <>
                     <div className="inspector-heading">
 
                         <div>
+
                             <h1 className="page-title">
                                 {endpoint.name}
                             </h1>
@@ -156,6 +289,7 @@ function EndpointDetails() {
                             <p className="page-subtitle">
                                 Inspect incoming webhook requests.
                             </p>
+
                         </div>
 
                         <button
@@ -182,11 +316,13 @@ function EndpointDetails() {
                             className="secondary-button"
                             onClick={copyUrl}
                         >
+
                             {copied
                                 ? <Check size={16} />
                                 : <Copy size={16} />}
 
                             {copied ? "Copied" : "Copy URL"}
+
                         </button>
 
                     </div>
@@ -212,16 +348,29 @@ function EndpointDetails() {
                                         setMethodFilter(e.target.value)
                                     }
                                 >
+
                                     {[
-                                        "ALL", "GET", "POST", "PUT",
-                                        "PATCH", "DELETE", "HEAD", "OPTIONS"
+                                        "ALL",
+                                        "GET",
+                                        "POST",
+                                        "PUT",
+                                        "PATCH",
+                                        "DELETE",
+                                        "HEAD",
+                                        "OPTIONS"
                                     ].map((method) => (
-                                        <option key={method} value={method}>
+
+                                        <option
+                                            key={method}
+                                            value={method}
+                                        >
                                             {method === "ALL"
                                                 ? "All methods"
                                                 : method}
                                         </option>
+
                                     ))}
+
                                 </select>
 
                             </div>
@@ -229,15 +378,21 @@ function EndpointDetails() {
                             <div className="request-list-items">
 
                                 {filteredRequests.length === 0 ? (
+
                                     <div className="request-empty">
+
                                         <Activity size={28} />
 
                                         <span>
                                             No matching requests
                                         </span>
+
                                     </div>
+
                                 ) : (
+
                                     filteredRequests.map((request) => (
+
                                         <button
                                             key={request._id}
                                             disabled={detailLoading || loading}
@@ -264,7 +419,9 @@ function EndpointDetails() {
                                             </small>
 
                                         </button>
+
                                     ))
+
                                 )}
 
                             </div>
@@ -274,10 +431,13 @@ function EndpointDetails() {
                         <section className="request-detail">
 
                             {detailLoading ? (
+
                                 <div className="request-empty">
                                     <div className="spinner-border" />
                                 </div>
+
                             ) : selectedRequest ? (
+
                                 <>
                                     <div className="request-detail-header">
 
@@ -301,6 +461,7 @@ function EndpointDetails() {
 
                                         {["Body", "Headers", "Query"].map(
                                             (tab) => (
+
                                                 <button
                                                     key={tab}
                                                     className={
@@ -314,6 +475,7 @@ function EndpointDetails() {
                                                 >
                                                     {tab}
                                                 </button>
+
                                             )
                                         )}
 
@@ -322,9 +484,13 @@ function EndpointDetails() {
                                     <pre className="request-content">
                                         {getTabContent()}
                                     </pre>
+
                                 </>
+
                             ) : (
+
                                 <div className="request-empty">
+
                                     <Activity size={36} />
 
                                     <h3>Select a request</h3>
@@ -333,13 +499,17 @@ function EndpointDetails() {
                                         Choose a captured request to
                                         inspect its details.
                                     </span>
+
                                 </div>
+
                             )}
 
                         </section>
 
                     </div>
+
                 </>
+
             ) : null}
 
         </div>

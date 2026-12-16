@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
+
 import {
     Webhook,
     Activity,
@@ -21,6 +22,7 @@ import {
 } from "recharts";
 
 import api from "../api/axios";
+import useSocketStore from "../store/socketStore";
 import "../styles/dashboard.css";
 
 const METHOD_COLORS = {
@@ -34,30 +36,80 @@ const METHOD_COLORS = {
 };
 
 function Dashboard() {
+
+    const socket = useSocketStore((state) => state.socket);
+
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    const fetchStats = async () => {
+    const latestFetch = useRef(0);
+
+    const fetchStats = useCallback(async () => {
+
+        const fetchId = ++latestFetch.current;
+
         setLoading(true);
         setError("");
 
         try {
             const response = await api.get("/dashboard/stats");
-            setStats(response.data.data);
+
+            if (fetchId === latestFetch.current) {
+                setStats(response.data.data);
+            }
+
         } catch (error) {
-            setError(
-                error.response?.data?.message ||
-                "Unable to load dashboard statistics."
-            );
+
+            if (fetchId === latestFetch.current) {
+                setError(
+                    error.response?.data?.message ||
+                    "Unable to load dashboard statistics."
+                );
+            }
+
         } finally {
-            setLoading(false);
+
+            if (fetchId === latestFetch.current) {
+                setLoading(false);
+            }
+
         }
-    };
+
+    }, []);
 
     useEffect(() => {
+
         fetchStats();
-    }, []);
+
+        return () => {
+            latestFetch.current++;
+        };
+
+    }, [fetchStats]);
+
+    // Refresh statistics when a webhook arrives
+    useEffect(() => {
+
+        if (!socket) return;
+
+        const handleWebhook = () => {
+            fetchStats();
+        };
+
+        socket.on("webhook:received", handleWebhook);
+        socket.on("connect", handleWebhook);
+
+        if (socket.connected) {
+            fetchStats();
+        }
+
+        return () => {
+            socket.off("webhook:received", handleWebhook);
+            socket.off("connect", handleWebhook);
+        };
+
+    }, [socket, fetchStats]);
 
     const cards = [
         {
@@ -71,7 +123,7 @@ function Dashboard() {
             Icon: Activity
         },
         {
-            label: "Requests today",
+            label: "Requests today (UTC)",
             value: stats?.requestsToday ?? 0,
             Icon: CalendarDays
         }
@@ -81,8 +133,10 @@ function Dashboard() {
         <div>
 
             <div className="dashboard-title-row">
+
                 <div>
                     <h1 className="page-title">Dashboard</h1>
+
                     <p className="page-subtitle">
                         Monitor your webhook activity.
                     </p>
@@ -96,6 +150,7 @@ function Dashboard() {
                     <RefreshCw size={16} />
                     Refresh
                 </button>
+
             </div>
 
             {error && (
@@ -105,30 +160,40 @@ function Dashboard() {
             )}
 
             {loading && !stats ? (
+
                 <div className="text-center py-5">
+
                     <div className="spinner-border" role="status">
                         <span className="visually-hidden">
                             Loading...
                         </span>
                     </div>
+
                 </div>
+
             ) : stats ? (
+
                 <>
                     <div className="stats-grid">
 
                         {cards.map(({ label, value, Icon }) => (
+
                             <div className="stat-card" key={label}>
 
                                 <div className="stat-header">
+
                                     <span>{label}</span>
+
                                     <div className="stat-icon">
                                         <Icon size={20} />
                                     </div>
+
                                 </div>
 
                                 <h2>{value.toLocaleString()}</h2>
 
                             </div>
+
                         ))}
 
                     </div>
@@ -146,6 +211,7 @@ function Dashboard() {
                                     width="100%"
                                     height="100%"
                                 >
+
                                     <LineChart data={stats.activity}>
 
                                         <CartesianGrid
@@ -156,7 +222,9 @@ function Dashboard() {
 
                                         <XAxis
                                             dataKey="date"
-                                            tickFormatter={(date) => date.slice(5)}
+                                            tickFormatter={(date) =>
+                                                date.slice(5)
+                                            }
                                             stroke="var(--text-secondary)"
                                             fontSize={12}
                                         />
@@ -190,6 +258,7 @@ function Dashboard() {
                                         />
 
                                     </LineChart>
+
                                 </ResponsiveContainer>
 
                             </div>
@@ -204,15 +273,24 @@ function Dashboard() {
                             <div className="chart-container">
 
                                 {stats.methodDistribution.length === 0 ? (
+
                                     <div className="chart-empty">
+
                                         <Activity size={32} />
-                                        <span>No requests captured yet</span>
+
+                                        <span>
+                                            No requests captured yet
+                                        </span>
+
                                     </div>
+
                                 ) : (
+
                                     <ResponsiveContainer
                                         width="100%"
                                         height="100%"
                                     >
+
                                         <PieChart>
 
                                             <Pie
@@ -224,6 +302,7 @@ function Dashboard() {
                                                 paddingAngle={3}
                                                 stroke="none"
                                             >
+
                                                 {stats.methodDistribution.map(
                                                     (item) => (
                                                         <Cell
@@ -235,6 +314,7 @@ function Dashboard() {
                                                         />
                                                     )
                                                 )}
+
                                             </Pie>
 
                                             <Tooltip
@@ -251,7 +331,9 @@ function Dashboard() {
                                             <Legend />
 
                                         </PieChart>
+
                                     </ResponsiveContainer>
+
                                 )}
 
                             </div>
@@ -259,7 +341,9 @@ function Dashboard() {
                         </div>
 
                     </div>
+
                 </>
+
             ) : null}
 
         </div>
