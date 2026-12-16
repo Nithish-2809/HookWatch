@@ -47,14 +47,18 @@ export const captureRequest = async (req, res) => {
       query: req.query,
     });
 
-    const io = req.app.get("io");
+    try {
+      const io = req.app.get("io");
 
-io.to(`user:${endpoint.owner}`).emit("webhook:received", {
-    endpointId: endpoint._id,
-    requestId: request._id,
-    method: request.method,
-    createdAt: request.createdAt
-});
+      io.to(`user:${endpoint.owner}`).emit("webhook:received", {
+        endpointId: endpoint._id,
+        requestId: request._id,
+        method: request.method,
+        createdAt: request.createdAt,
+      });
+    } catch (error) {
+      console.error("Socket emission failed:", error.message);
+    }
 
     return res.status(200).json({
       success: true,

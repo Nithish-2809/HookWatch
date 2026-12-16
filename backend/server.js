@@ -24,7 +24,7 @@ app.set("io", io);
 
 io.use((socket, next) => {
     try {
-        const token = socket.handshake.auth.token;
+        const token = socket.handshake.auth?.token;
 
         if (!token) {
             return next(new Error("Authentication required"));
