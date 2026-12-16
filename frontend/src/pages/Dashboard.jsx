@@ -1,9 +1,13 @@
-import React from 'react'
-
 function Dashboard() {
-  return (
-    <div>Dashboard</div>
-  )
+    return (
+        <div>
+            <h1 className="page-title">Dashboard</h1>
+
+            <p className="page-subtitle">
+                Monitor your webhook activity.
+            </p>
+        </div>
+    );
 }
 
-export default Dashboard
+export default Dashboard;
