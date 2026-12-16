@@ -3,7 +3,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 
 import useAuthStore from "./store/authStore";
 import useThemeStore from "./store/themeStore";
-
+import EndpointDetails from "./pages/EndpointDetails";
 import ProtectedRoute from "./components/ProtectedRoute";
 import DashboardLayout from "./components/DashboardLayout";
 import Endpoints from "./pages/Endpoints";
@@ -51,6 +51,7 @@ function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
+          <Route path="/endpoints/:id" element={<EndpointDetails />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/endpoints" element={<Endpoints />} />
         </Route>
