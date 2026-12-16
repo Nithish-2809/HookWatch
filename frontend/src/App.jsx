@@ -1,9 +1,10 @@
-import React from 'react'
-
 function App() {
-  return (
-    <div>App</div>
-  )
+    return (
+        <div className="container py-5">
+            <h1>HookWatch</h1>
+            <p>Webhook monitoring made simple.</p>
+        </div>
+    );
 }
 
-export default App
+export default App;
