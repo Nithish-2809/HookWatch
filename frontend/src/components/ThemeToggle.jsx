@@ -1,24 +1,17 @@
 import { Moon, Sun } from "lucide-react";
 import useThemeStore from "../store/themeStore";
-import useThemeStore from "./store/themeStore";
 
 function ThemeToggle() {
-    
     const theme = useThemeStore((state) => state.theme);
+    const toggleTheme = useThemeStore((state) => state.toggleTheme);
 
-    useEffect(() => {
-        document.documentElement.setAttribute(
-            "data-bs-theme",
-            theme
-        );
-    }, [theme]);
     return (
         <button
             type="button"
             className="theme-toggle"
             onClick={toggleTheme}
-            title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
-            aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+            title={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
+            aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
         >
             {theme === "light"
                 ? <Moon size={18} />
