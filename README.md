@@ -900,5 +900,3 @@ B.Tech — Computer Science and Engineering
 Mahatma Gandhi Institute of Technology, Hyderabad
 
 GitHub: https://github.com/Nithish-2809
-
-Developed for the Software Developer Intern technical assessment at Frigga Cloud Labs.
