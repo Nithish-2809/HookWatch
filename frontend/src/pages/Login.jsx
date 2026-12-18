@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Webhook, Eye, EyeOff } from "lucide-react";
+import { Webhook, Eye, EyeOff, FlaskConical } from "lucide-react";
 
 import useAuthStore from "../store/authStore";
 import ThemeToggle from "../components/ThemeToggle";
@@ -21,6 +21,15 @@ function Login() {
         setFormData({
             ...formData,
             [e.target.name]: e.target.value
+        });
+    };
+
+    const handleDemoLogin = () => {
+        setError("");
+
+        setFormData({
+            email: "nithishreddy2809@gmail.com",
+            password: "12345678"
         });
     };
 
@@ -124,6 +133,44 @@ function Login() {
                         </button>
 
                     </form>
+
+                    <div className="auth-demo-divider">
+                        <span>or explore with a demo account</span>
+                    </div>
+
+                    <div className="auth-demo">
+
+                        <div className="auth-demo-title">
+                            <FlaskConical size={17} />
+                            <span>Demo Account</span>
+                        </div>
+
+                        <p className="auth-demo-description">
+                            Explore HookWatch without creating an account.
+                        </p>
+
+                        <div className="auth-demo-credentials">
+                            <div>
+                                <span>Email</span>
+                                <strong>nithishreddy2809@gmail.com</strong>
+                            </div>
+
+                            <div>
+                                <span>Password</span>
+                                <strong>12345678</strong>
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            className="auth-demo-button"
+                            onClick={handleDemoLogin}
+                            disabled={loading}
+                        >
+                            Use demo account
+                        </button>
+
+                    </div>
 
                     <p className="auth-bottom">
                         Don't have an account?{" "}
